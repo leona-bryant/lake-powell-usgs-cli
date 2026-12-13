@@ -115,8 +115,8 @@ test("5. Evaluates all 7 Glen Canyon boat ramps at 3,541.5 ft with 0 ft margin",
   const ramps = evaluateRamps(3541.5, 0);
   assert.equal(ramps.length, 7);
   assert.equal(GLEN_CANYON_RAMPS.length, 7);
-  const openIds = ramps.filter((r) => r.status === "OPEN").map((r) => r.id);
-  const closedIds = ramps.filter((r) => r.status === "BELOW_CUTOFF").map((r) => r.id);
+  const openIds = ramps.filter((r) => r.thresholdStatus === "AT_OR_ABOVE_THRESHOLD").map((r) => r.id);
+  const closedIds = ramps.filter((r) => r.thresholdStatus === "BELOW_THRESHOLD").map((r) => r.id);
   assert.deepEqual(openIds, ["wahweap-stateline-aux", "bullfrog-north"]);
   assert.deepEqual(closedIds, [
     "wahweap-main",
@@ -129,13 +129,13 @@ test("5. Evaluates all 7 Glen Canyon boat ramps at 3,541.5 ft with 0 ft margin",
   assert.equal(wahweapMain.clearanceFt, -3.5);
 });
 
-test("6. Applies --draft-margin accurately to shift borderline ramp from OPEN to BELOW_CUTOFF", () => {
+test("6. Applies --draft-margin accurately to shift borderline ramp from AT_OR_ABOVE_THRESHOLD to BELOW_THRESHOLD", () => {
   const zeroMargin = evaluateRamps(3546.0, 0).find((r) => r.id === "wahweap-main");
-  assert.equal(zeroMargin.status, "OPEN");
+  assert.equal(zeroMargin.thresholdStatus, "AT_OR_ABOVE_THRESHOLD");
   assert.equal(zeroMargin.clearanceFt, 1.0);
 
   const twoFtMargin = evaluateRamps(3546.0, 2).find((r) => r.id === "wahweap-main");
-  assert.equal(twoFtMargin.status, "BELOW_CUTOFF");
+  assert.equal(twoFtMargin.thresholdStatus, "BELOW_THRESHOLD");
   assert.equal(twoFtMargin.requiredFt, 3547);
   assert.equal(twoFtMargin.clearanceFt, -1.0);
 });
@@ -257,4 +257,12 @@ test("12. CLI runs end-to-end with mock fetcher (--json), --fixture file, and re
   });
   assert.equal(codeFail, 1);
   assert.match(failErr, /HTTP 503/);
+});
+
+test("Bullfrog North threshold is not an operational status", () => {
+  const ramp = evaluateRamps(3541.40, 2).find((r) => r.id === "bullfrog-north");
+  assert.equal(ramp.clearanceFt, 14.4);
+  assert.equal(ramp.thresholdStatus, "AT_OR_ABOVE_THRESHOLD");
+  assert.equal(ramp.operationsStatus, "NOT_CHECKED");
+  assert.equal(Object.hasOwn(ramp, "status"), false);
 });

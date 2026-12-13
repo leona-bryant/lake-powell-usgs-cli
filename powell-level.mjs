@@ -212,7 +212,7 @@ export function evaluateRamps(elevationNgvd29Ft, draftMarginFt = 0, ramps = GLEN
   return ramps.map((r) => {
     const requiredFt = +(r.minFt + margin).toFixed(2);
     const clearanceFt = +(elevationNgvd29Ft - requiredFt).toFixed(2);
-    const open = clearanceFt >= 0;
+    const meetsThreshold = clearanceFt >= 0;
     return {
       id: r.id,
       name: r.name,
@@ -221,7 +221,8 @@ export function evaluateRamps(elevationNgvd29Ft, draftMarginFt = 0, ramps = GLEN
       draftMarginFt: margin,
       requiredFt,
       clearanceFt,
-      status: open ? "OPEN" : "BELOW_CUTOFF",
+      thresholdStatus: meetsThreshold ? "AT_OR_ABOVE_THRESHOLD" : "BELOW_THRESHOLD",
+      operationsStatus: "NOT_CHECKED",
     };
   });
 }
@@ -245,6 +246,7 @@ export function buildPowellReport(ivPayload, dvPayload, options = {}) {
   const ramps = evaluateRamps(latest.valueFt, draftMarginFt);
 
   return {
+    schemaVersion: 2,
     stationId: STATION_ID,
     stationName: ngvdIv.stationName || "LAKE POWELL AT GLEN CANYON DAM, AZ",
     primaryDatum: "NGVD 1929",
@@ -269,7 +271,8 @@ export function buildPowellReport(ivPayload, dvPayload, options = {}) {
       aboveDeadPoolFt: +(latest.valueFt - DEAD_POOL_FT).toFixed(2),
     },
     draftMarginFt,
-    openRampCount: ramps.filter((r) => r.status === "OPEN").length,
+    atOrAboveThresholdRampCount: ramps.filter((r) => r.thresholdStatus === "AT_OR_ABOVE_THRESHOLD").length,
+    operationsStatusUrl: "https://www.nps.gov/glca/learn/changing-lake-levels.htm",
     totalRampCount: ramps.length,
     ramps,
     webDashboardUrl: "https://lakepowellwaterlevel.online/",
@@ -300,21 +303,22 @@ export function formatReportTable(report) {
   );
   lines.push("");
   lines.push(
-    `Glen Canyon Boat Ramps (Draft Margin: +${report.draftMarginFt.toFixed(2)} ft | Open: ${report.openRampCount}/${report.totalRampCount}):`
+    `Glen Canyon Boat Ramps (Draft Margin: +${report.draftMarginFt.toFixed(2)} ft | At or above threshold: ${report.atOrAboveThresholdRampCount}/${report.totalRampCount}):`
   );
   lines.push(
-    `${"Ramp".padEnd(35)} ${"Zone".padEnd(26)} ${"Cutoff".padEnd(9)} ${"Req".padEnd(9)} ${"Clearance".padEnd(11)} Status`
+    `${"Ramp".padEnd(35)} ${"Zone".padEnd(26)} ${"Cutoff".padEnd(9)} ${"Req".padEnd(9)} ${"Clearance".padEnd(11)} Water-level threshold`
   );
   lines.push("-".repeat(104));
   for (const r of report.ramps) {
     const clearStr = `${r.clearanceFt >= 0 ? "+" : ""}${r.clearanceFt.toFixed(1)} ft`;
     lines.push(
-      `${r.name.padEnd(35)} ${r.area.padEnd(26)} ${(r.minCutoffFt + " ft").padEnd(9)} ${(r.requiredFt.toFixed(1) + " ft").padEnd(9)} ${clearStr.padEnd(11)} ${r.status}`
+      `${r.name.padEnd(35)} ${r.area.padEnd(26)} ${(r.minCutoffFt + " ft").padEnd(9)} ${(r.requiredFt.toFixed(1) + " ft").padEnd(9)} ${clearStr.padEnd(11)} ${r.thresholdStatus === "AT_OR_ABOVE_THRESHOLD" ? "At or above threshold" : "Below threshold"}`
     );
   }
   lines.push("");
-  lines.push(`Interactive chart & live ramp dashboard: ${report.webDashboardUrl}`);
-  lines.push("Note: Always verify active National Park Service ramp closures at nps.gov/glca before launching.");
+  lines.push(`Interactive water-level chart and ramp thresholds: ${report.webDashboardUrl}`);
+  lines.push("NPS operational status: not checked. Water-level thresholds do not indicate that a ramp is safe or permitted to use.");
+  lines.push(`Check current NPS ramp status before launching: ${report.operationsStatusUrl}`);
   return lines.join("\n");
 }
 
